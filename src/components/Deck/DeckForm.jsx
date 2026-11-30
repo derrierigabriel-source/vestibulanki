@@ -191,7 +191,7 @@ export default function DeckForm({ deck, existingCards = [], onSubmit, onClose }
                       onClick={() => setExpandedIdx(expandedIdx === idx ? -1 : idx)}
                     >
                       <span className="text-sm font-medium text-stone-700 dark:text-stone-300">
-                        Card {idx + 1}{card.front ? ` — ${card.front.slice(0, 40)}${card.front.length > 40 ? '…' : ''}` : ''}
+                        Card {idx + 1}{card.front ? `: ${card.front.slice(0, 40)}${card.front.length > 40 ? '…' : ''}` : ''}
                       </span>
                       <div className="flex items-center gap-2">
                         <button

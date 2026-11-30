@@ -5,10 +5,11 @@ import { getDueCards } from '../../services/cardService'
 import { useStudySession } from '../../hooks/useStudySession'
 import Flashcard from './Flashcard'
 import SessionResult from './SessionResult'
+import '../Gamification/xp.css'
 
 export default function StudySession({ deck, onClose }) {
   const { user } = useAuth()
-  const { startSession, answerCard, currentCard, currentIndex, sessionCards, isFinished, finalStats } = useStudySession()
+  const { startSession, answerCard, currentCard, currentIndex, sessionCards, isFinished, finalStats, sessionXp } = useStudySession()
   const [loadingCards, setLoadingCards] = useState(true)
   const [noCards, setNoCards] = useState(false)
 
@@ -47,12 +48,19 @@ export default function StudySession({ deck, onClose }) {
             <p className="text-xs text-stone-400">{sessionCards.length} cards para revisar</p>
           )}
         </div>
-        <button
-          onClick={onClose}
-          className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-        >
-          <X className="w-5 h-5 text-stone-500" />
-        </button>
+        <div className="flex items-center gap-2">
+          {sessionXp > 0 && (
+            <span key={sessionXp} className="gm-xp-pill is-bump" aria-label={`${sessionXp} XP nesta sessão`}>
+              +{sessionXp} XP
+            </span>
+          )}
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+          >
+            <X className="w-5 h-5 text-stone-500" />
+          </button>
+        </div>
       </div>
 
       {/* Body */}

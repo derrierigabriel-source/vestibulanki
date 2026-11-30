@@ -167,7 +167,7 @@ export default function AICardGenerator({ deckName, onGenerated, onClose }) {
             />
           </div>
 
-          {/* Quantidade — slider (só quando dificuldade não é mista) */}
+          {/* Quantidade: slider (só quando dificuldade não é mista) */}
           {difficulty !== 'mixed' && (
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -240,7 +240,7 @@ export default function AICardGenerator({ deckName, onGenerated, onClose }) {
             </div>
           </div>
 
-          {/* Mix de dificuldade — só aparece quando difficulty === 'mixed' */}
+          {/* Mix de dificuldade: só aparece quando difficulty === 'mixed' */}
           {difficulty === 'mixed' && (
             <div className="rounded-xl border border-stone-200 dark:border-stone-700 p-4 space-y-3">
               <div className="flex items-center justify-between">

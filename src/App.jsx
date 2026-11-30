@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/AuthContext'
+import { GamificationProvider } from './context/GamificationContext'
+import { useGamification } from './hooks/useGamification'
+import XpBar from './components/Gamification/XpBar'
+import LevelBadge from './components/Gamification/LevelBadge'
 import ProtectedRoute from './components/Auth/ProtectedRoute'
 import Login from './components/Auth/Login'
 import Home from './pages/Home'
@@ -11,10 +15,11 @@ import Study from './pages/Study'
 import Vestibular from './pages/Vestibular'
 import Stats from './pages/Stats'
 import Assistente from './pages/Assistente'
+import Achievements from './pages/Achievements'
 import Dashboard from './components/Dashboard'
 import {
   LayoutDashboard, Layers, BookOpen, GraduationCap, BarChart2,
-  Sun, Moon, LogOut, Menu, X, House, Bot,
+  Sun, Moon, LogOut, Menu, X, House, Bot, Trophy,
 } from 'lucide-react'
 
 function useTheme() {
@@ -34,12 +39,14 @@ function useTheme() {
 
 const NAV = [
   { to: '/home', label: 'Início', icon: House },
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/dashboard', label: 'Dashboard', short: 'Painel', icon: LayoutDashboard },
   { to: '/decks', label: 'Baralhos', icon: Layers },
   { to: '/study', label: 'Estudar', icon: BookOpen },
   { to: '/vestibular', label: 'Vestibular', icon: GraduationCap },
-  { to: '/stats', label: 'Estatísticas', icon: BarChart2 },
+  { to: '/stats', label: 'Estatísticas', short: 'Dados', icon: BarChart2 },
   { to: '/assistente', label: 'Assistente', icon: Bot },
+  // Fora da barra inferior do celular; acessível pelo menu e pelo Dashboard
+  { to: '/achievements', label: 'Conquistas', icon: Trophy, bottomNav: false },
 ]
 
 function Brand({ size = 28, fontSize = 15 }) {
@@ -53,6 +60,16 @@ function Brand({ size = 28, fontSize = 15 }) {
         VestibulAnki
       </span>
     </div>
+  )
+}
+
+// Nível do usuário no header mobile (atalho para o Dashboard)
+function MobileLevel() {
+  const { level, levelTitle } = useGamification()
+  return (
+    <NavLink to="/dashboard" aria-label={`Nível ${level}`} style={{ display: 'inline-flex' }}>
+      <LevelBadge level={level} size={28} title={levelTitle} />
+    </NavLink>
   )
 }
 
@@ -100,6 +117,10 @@ function AppLayout({ children }) {
           ))}
         </nav>
 
+        <NavLink to="/dashboard" style={{ display: 'block', padding: '10px 12px', margin: '0 8px 8px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface-2)', textDecoration: 'none' }}>
+          <XpBar variant="compact" />
+        </NavLink>
+
         <div className="side__foot">
           <button className="side__btn" onClick={() => setDark(d => !d)}>
             {dark
@@ -130,6 +151,7 @@ function AppLayout({ children }) {
           <span className="mob-word" style={{ fontFamily: 'Instrument Serif, serif' }}>VestibulAnki</span>
         </div>
         <div className="mob-actions">
+          <MobileLevel />
           <button className="mob-btn" onClick={() => setDark(d => !d)}>
             {dark ? <Sun style={{ width: 16, height: 16 }} /> : <Moon style={{ width: 16, height: 16 }} />}
           </button>
@@ -176,15 +198,16 @@ function AppLayout({ children }) {
 
       {/* Bottom nav */}
       <nav className="botnav safe-area-pb">
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {NAV.filter((item) => item.bottomNav !== false).map(({ to, label, short, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             end={to === '/home'}
             className={({ isActive }) => `botnav__item${isActive ? ' is-active' : ''}`}
+            aria-label={label}
           >
             <Icon style={{ width: 18, height: 18 }} />
-            <span style={{ fontSize: 10 }}>{label.split(' ')[0]}</span>
+            <span className="botnav__label">{short || label.split(' ')[0]}</span>
           </NavLink>
         ))}
       </nav>
@@ -203,17 +226,20 @@ export default function App() {
             path="/*"
             element={
               <ProtectedRoute>
-                <AppLayout>
-                  <Routes>
-                    <Route path="/home" element={<HomeApp />} />
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/decks" element={<Decks />} />
-                    <Route path="/study" element={<Study />} />
-                    <Route path="/vestibular" element={<Vestibular />} />
-                    <Route path="/stats" element={<Stats />} />
-                    <Route path="/assistente" element={<Assistente />} />
-                  </Routes>
-                </AppLayout>
+                <GamificationProvider>
+                  <AppLayout>
+                    <Routes>
+                      <Route path="/home" element={<HomeApp />} />
+                      <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/decks" element={<Decks />} />
+                      <Route path="/study" element={<Study />} />
+                      <Route path="/vestibular" element={<Vestibular />} />
+                      <Route path="/stats" element={<Stats />} />
+                      <Route path="/assistente" element={<Assistente />} />
+                      <Route path="/achievements" element={<Achievements />} />
+                    </Routes>
+                  </AppLayout>
+                </GamificationProvider>
               </ProtectedRoute>
             }
           />

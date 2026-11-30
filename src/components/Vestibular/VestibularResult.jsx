@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { Trophy, RotateCcw, Home, ChevronDown, ChevronUp, CheckCircle, XCircle, Minus } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Trophy, RotateCcw, Home, ChevronDown, ChevronUp, CheckCircle, XCircle, Minus, TrendingUp, TrendingDown, Info } from 'lucide-react'
+
+import XpGainSummary from '../Gamification/XpGainSummary'
+import { getExam, scoreSimulation, questionPointsLabel, examsLabel } from '../../vestibular/exams'
+import './vestibular.css'
 
 const LETTER = ['A', 'B', 'C', 'D']
-const UFPR_REFERENCE = 42
 
 function formatDuration(seconds) {
   const h = Math.floor(seconds / 3600)
@@ -10,33 +13,31 @@ function formatDuration(seconds) {
   return h > 0 ? `${h}h ${m}min` : `${m}min`
 }
 
-export default function VestibularResult({ examData, onRetry, onHome }) {
-  const { results, duration, deckConfigs } = examData
-  const [expandedDeck, setExpandedDeck] = useState(null)
+const fmtPts = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-  const rawScore = results.reduce((sum, r) => {
-    if (r.correct) return sum + 1
-    if (r.wrong) return sum - 0.25
-    return sum
-  }, 0)
-  const finalScore = Math.max(0, rawScore)
-  const passed = finalScore >= UFPR_REFERENCE
+export default function VestibularResult({ examData, xpEvents, onRetry, onHome }) {
+  const { results, duration } = examData
+  const [expanded, setExpanded] = useState(null)
 
-  const deckScores = deckConfigs.map(({ deck }) => {
-    const dr = results.filter((r) => r.deckId === deck.id)
-    const correct = dr.filter((r) => r.correct).length
-    const wrong = dr.filter((r) => r.wrong).length
-    const blank = dr.filter((r) => r.blank).length
-    const score = Math.max(0, correct - wrong * 0.25)
-    return { deck, correct, wrong, blank, total: dr.length, score, results: dr }
-  })
+  const sections = useMemo(() => scoreSimulation(examData.sections, examData.results), [examData])
+  const combined = sections.length > 1
+  const examIds = sections.map((s) => s.examId)
 
   const correctCount = results.filter((r) => r.correct).length
   const wrongCount = results.filter((r) => r.wrong).length
   const blankCount = results.filter((r) => r.blank).length
+  const allPassed = sections.every((s) => s.passed)
 
-  const trophyBg = passed ? 'var(--success-soft)' : 'var(--warning-soft)'
-  const trophyColor = passed ? 'var(--success)' : 'var(--warning)'
+  // Melhor e pior matéria (por % de acerto), considerando todas as partes
+  const ranking = sections
+    .flatMap((s) => s.byDeck.map((d) => ({ ...d, examId: s.examId })))
+    .filter((d) => d.total > 0)
+    .sort((a, b) => b.pct - a.pct)
+  const best = ranking[0]
+  const worst = ranking.length > 1 ? ranking[ranking.length - 1] : null
+
+  const trophyBg = allPassed ? 'var(--success-soft)' : 'var(--warning-soft)'
+  const trophyColor = allPassed ? 'var(--success)' : 'var(--warning)'
 
   return (
     <div style={{ maxWidth: 640, margin: '0 auto', width: '100%' }}>
@@ -50,31 +51,53 @@ export default function VestibularResult({ examData, onRetry, onHome }) {
           <Trophy style={{ width: 34, height: 34, color: trophyColor }} />
         </div>
         <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: 'var(--fg-1)', fontFamily: 'var(--font-serif)' }}>
-          Resultado do Simulado
+          {combined ? 'Resultado do simulado combinado' : `Resultado do simulado ${getExam(examIds[0]).name}`}
         </h2>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-4)' }}>Tempo: {formatDuration(duration)}</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-4)' }}>
+          {combined ? `${examsLabel(examIds)} · ` : ''}Tempo: {formatDuration(duration)}
+        </p>
       </div>
 
-      {/* Score */}
-      <div style={{
-        background: 'var(--surface)', border: '1px solid var(--border-strong)',
-        borderRadius: 'var(--r-xl)', padding: '24px 20px', marginBottom: 12, textAlign: 'center',
-      }}>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--fg-4)' }}>Pontuação total (UFPR)</p>
-        <div style={{ fontSize: 52, fontWeight: 800, color: 'var(--fg-1)', lineHeight: 1, marginBottom: 10, fontFamily: 'var(--font-display)' }}>
-          {finalScore.toFixed(2)}
-        </div>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-          padding: '4px 14px', borderRadius: 99, fontSize: 12, fontWeight: 600,
-          background: passed ? 'var(--success-soft)' : 'var(--warning-soft)',
-          color: passed ? 'var(--success)' : 'var(--warning)',
-        }}>
-          {passed ? '✓ Acima da nota de corte' : '↓ Abaixo da nota de corte'}
-        </span>
-        <p style={{ margin: '10px 0 0', fontSize: 11, color: 'var(--fg-4)' }}>
-          Referência UFPR 2024: {UFPR_REFERENCE} pontos (fictício)
-        </p>
+      {/* XP ganho (gamificação) */}
+      <div style={{ marginBottom: 16 }}>
+        <XpGainSummary
+          events={xpEvents || []}
+          pending={xpEvents == null}
+          note="Simulados com 5 ou mais questões respondidas rendem +10 XP de conclusão."
+        />
+      </div>
+
+      {/* Placar por vestibular */}
+      <div className="vx-result-grid">
+        {sections.map((s) => {
+          const exam = getExam(s.examId)
+          const cutoffText = s.examId === 'enem'
+            ? `Referência: ${s.cutoffScaled}`
+            : `Referência: ${fmtPts(s.cutoff)} de ${s.maxPoints}`
+          return (
+            <div key={s.examId} className="vx-score" style={{ '--vx-color': exam.color }}>
+              <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--fg-4)' }}>
+                <strong style={{ color: exam.color }}>{exam.name}</strong>
+                {s.examId === 'enem' ? ' · nota estimada' : ' · pontuação'}
+              </p>
+              <div className="vx-score__value">{s.examId === 'enem' ? s.scaled : fmtPts(s.points)}</div>
+              <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--fg-4)' }}>
+                {s.examId === 'enem' ? `${s.correct}/${s.total} acertos` : `de ${s.maxPoints} pontos · ${s.correct}/${s.total} acertos`}
+              </p>
+              <span className={`vx-status ${s.passed ? 'is-ok' : 'is-low'}`}>
+                {s.passed
+                  ? (s.examId === 'fuvest' ? '✓ Iria para a 2ª fase' : '✓ Acima da nota de corte')
+                  : (s.examId === 'ita' && s.failedSubjects.length ? '✕ Abaixo do mínimo em matéria' : '↓ Abaixo da nota de corte')}
+              </span>
+              <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--fg-4)' }}>{cutoffText} (ilustrativa)</p>
+              {s.notes.map((n) => (
+                <p key={n} style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--warning)', textAlign: 'left', display: 'flex', gap: 6 }}>
+                  <Info style={{ width: 12, height: 12, flexShrink: 0, marginTop: 1 }} /> {n}
+                </p>
+              ))}
+            </div>
+          )
+        })}
       </div>
 
       {/* Quick stats */}
@@ -92,68 +115,104 @@ export default function VestibularResult({ examData, onRetry, onHome }) {
         ))}
       </div>
 
-      {/* By deck */}
-      <div style={{
-        background: 'var(--surface)', border: '1px solid var(--border-strong)',
-        borderRadius: 'var(--r-xl)', overflow: 'hidden', marginBottom: 12,
-      }}>
-        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-2)' }}>Por matéria</span>
+      {/* Melhor e pior matéria */}
+      {best && worst && best.pct !== worst.pct && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10, marginBottom: 12 }}>
+          {[
+            { d: best, label: 'Melhor matéria', icon: <TrendingUp style={{ width: 14, height: 14 }} />, color: 'var(--success)' },
+            { d: worst, label: 'Precisa de atenção', icon: <TrendingDown style={{ width: 14, height: 14 }} />, color: 'var(--danger)' },
+          ].map(({ d, label, icon, color }) => (
+            <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 'var(--r-xl)', padding: '12px 14px', minWidth: 0 }}>
+              <p style={{ margin: 0, fontSize: 11, color, display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>{icon}{label}</p>
+              <p style={{ margin: '4px 0 0', fontSize: 13, fontWeight: 600, color: 'var(--fg-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {d.deckName}{combined ? ` (${getExam(d.examId).name})` : ''}
+              </p>
+              <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--fg-4)' }}>{d.pct}% de acerto · {d.correct}/{d.total}</p>
+            </div>
+          ))}
         </div>
-        {deckScores.map(({ deck, correct, total, score, results: dr }, idx) => (
-          <div key={deck.id} style={{ borderBottom: idx < deckScores.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
-            <button
-              onClick={() => setExpandedDeck(expandedDeck === deck.id ? null : deck.id)}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 12,
-                padding: '12px 20px', border: 'none', background: 'transparent', cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <div style={{ width: 10, height: 10, borderRadius: 99, background: deck.color, flexShrink: 0 }} />
-              <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>{deck.name}</span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg-1)' }}>{score.toFixed(2)}</span>
-              <span style={{ fontSize: 11, color: 'var(--fg-4)', minWidth: 40, textAlign: 'right' }}>{correct}/{total}</span>
-              {expandedDeck === deck.id
-                ? <ChevronUp style={{ width: 14, height: 14, color: 'var(--fg-4)', flexShrink: 0 }} />
-                : <ChevronDown style={{ width: 14, height: 14, color: 'var(--fg-4)', flexShrink: 0 }} />}
-            </button>
+      )}
 
-            {expandedDeck === deck.id && (
-              <div style={{ padding: '0 20px 12px' }}>
-                {dr.map((r, i) => (
-                  <div key={i} style={{
-                    display: 'flex', alignItems: 'flex-start', gap: 10,
-                    padding: '10px 0',
-                    borderTop: '1px solid var(--border-subtle)',
-                  }}>
-                    <span style={{ flexShrink: 0, marginTop: 1, color: r.correct ? 'var(--success)' : r.wrong ? 'var(--danger)' : 'var(--fg-4)' }}>
-                      {r.correct
-                        ? <CheckCircle style={{ width: 14, height: 14 }} />
-                        : r.wrong ? <XCircle style={{ width: 14, height: 14 }} />
-                        : <Minus style={{ width: 14, height: 14 }} />}
+      {/* Gabarito por vestibular e matéria */}
+      {sections.map((s) => {
+        const exam = getExam(s.examId)
+        return (
+          <div key={s.examId} style={{
+            background: 'var(--surface)', border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--r-xl)', overflow: 'hidden', marginBottom: 12,
+          }}>
+            <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              {combined && <span className="vx-badge" style={{ '--vx-color': exam.color, fontSize: 11, padding: '2px 8px' }}>{exam.name}</span>}
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-2)' }}>Por matéria</span>
+            </div>
+            {s.byDeck.map((d, idx) => {
+              const key = `${s.examId}:${d.deckId}`
+              const deckColor = d.results[0]?.question?.deckColor
+              const failed = s.failedSubjects.includes(d.deckName)
+              return (
+                <div key={key} style={{ borderBottom: idx < s.byDeck.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
+                  <button
+                    onClick={() => setExpanded(expanded === key ? null : key)}
+                    style={{
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+                      padding: '12px 20px', border: 'none', background: 'transparent', cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ width: 10, height: 10, borderRadius: 99, background: deckColor || exam.color, flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>
+                      {d.deckName}
+                      {failed && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--danger)' }}>abaixo do mínimo</span>}
                     </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: 12, color: 'var(--fg-3)', lineHeight: 1.5 }}>{r.question.front}</p>
-                      {r.wrong && (
-                        <>
-                          <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--success)' }}>
-                            ✓ {LETTER[r.question.correctOption]}) {r.question.options?.[r.question.correctOption]}
-                          </p>
-                          <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--fg-4)', fontStyle: 'italic' }}>{r.question.back}</p>
-                        </>
-                      )}
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg-1)' }}>
+                      {s.examId === 'enem' ? `${d.pct}%` : fmtPts(d.points)}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--fg-4)', minWidth: 40, textAlign: 'right' }}>{d.correct}/{d.total}</span>
+                    {expanded === key
+                      ? <ChevronUp style={{ width: 14, height: 14, color: 'var(--fg-4)', flexShrink: 0 }} />
+                      : <ChevronDown style={{ width: 14, height: 14, color: 'var(--fg-4)', flexShrink: 0 }} />}
+                  </button>
+
+                  {expanded === key && (
+                    <div style={{ padding: '0 20px 12px' }}>
+                      {d.results.map((r, i) => (
+                        <div key={i} style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 10,
+                          padding: '10px 0',
+                          borderTop: '1px solid var(--border-subtle)',
+                        }}>
+                          <span style={{ flexShrink: 0, marginTop: 1, color: r.correct ? 'var(--success)' : r.wrong ? 'var(--danger)' : 'var(--fg-4)' }}>
+                            {r.correct
+                              ? <CheckCircle style={{ width: 14, height: 14 }} />
+                              : r.wrong ? <XCircle style={{ width: 14, height: 14 }} />
+                              : <Minus style={{ width: 14, height: 14 }} />}
+                          </span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ margin: 0, fontSize: 12, color: 'var(--fg-3)', lineHeight: 1.5 }}>{r.question.front}</p>
+                            {!r.correct && (
+                              <>
+                                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--success)' }}>
+                                  ✓ {LETTER[r.question.correctOption]}) {r.question.options?.[r.question.correctOption]}
+                                </p>
+                                {r.wrong && (
+                                  <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--fg-4)', fontStyle: 'italic' }}>{r.question.back}</p>
+                                )}
+                              </>
+                            )}
+                          </div>
+                          <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, color: r.correct ? 'var(--success)' : r.wrong ? 'var(--danger)' : 'var(--fg-4)' }}>
+                            {questionPointsLabel(s.examId, r)}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, color: r.correct ? 'var(--success)' : r.wrong ? 'var(--danger)' : 'var(--fg-4)' }}>
-                      {r.correct ? '+1,00' : r.wrong ? '−0,25' : '0'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
+                  )}
+                </div>
+              )
+            })}
           </div>
-        ))}
-      </div>
+        )
+      })}
 
       {/* Actions */}
       <div style={{ display: 'flex', gap: 10 }}>

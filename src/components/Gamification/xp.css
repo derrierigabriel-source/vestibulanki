@@ -1,0 +1,235 @@
+/* Gamificação, Fase 2 (XP e níveis). Tokens do design system → claro/escuro. */
+
+/* ── Selo de nível ──────────────────────────────────────── */
+.gm-level {
+  --gm-level-size: 36px;
+  position: relative;
+  width: var(--gm-level-size);
+  height: var(--gm-level-size);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 30%;
+  background: linear-gradient(145deg, var(--accent), #b8462a);
+  color: #fff;
+  font-weight: 800;
+  font-size: calc(var(--gm-level-size) * 0.42);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset, 0 4px 14px rgba(212, 92, 58, 0.35);
+}
+
+.gm-level::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 28%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+/* ── Barra de XP ────────────────────────────────────────── */
+.gm-xp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gm-xp__body { flex: 1; min-width: 0; }
+
+.gm-xp__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.gm-xp__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-xp__nums {
+  font-size: 11px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gm-xp__track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.gm-xp__fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: linear-gradient(90deg, var(--accent), var(--warning));
+  transition: width var(--dur-slow) var(--ease-out);
+  position: relative;
+}
+
+.gm-xp__fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-100%);
+  animation: gm-shine 2.8s ease-in-out infinite;
+}
+
+.gm-xp--compact .gm-xp__track { height: 5px; }
+.gm-xp--compact .gm-xp__row { margin-bottom: 4px; }
+.gm-xp--compact .gm-xp__title { font-size: 12px; }
+
+@keyframes gm-shine {
+  0%, 40% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ── Pílula de XP (+N XP) ───────────────────────────────── */
+.gm-xp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--r-full);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.gm-xp-pill.is-bump { animation: gm-bump 450ms var(--ease-out); }
+
+@keyframes gm-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* ── Resumo de XP no resultado ──────────────────────────── */
+.gm-gain {
+  border-radius: var(--r-xl);
+  padding: 16px 18px;
+  background: linear-gradient(135deg, var(--warning-soft), var(--accent-soft));
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.gm-gain__total {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+  animation: gm-pop 600ms var(--ease-out);
+}
+
+.gm-gain__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fg-2);
+}
+
+.gm-gain__list li { display: flex; justify-content: space-between; gap: 8px; }
+.gm-gain__list strong { color: var(--fg-1); font-variant-numeric: tabular-nums; }
+
+@keyframes gm-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* ── Modal de subida de nível ───────────────────────────── */
+.gm-levelup {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+  animation: gm-fade 200ms var(--ease-out);
+}
+
+.gm-levelup__panel {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+  padding: 32px 24px 24px;
+  border-radius: var(--r-2xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  animation: gm-levelup-in 520ms var(--ease-out);
+}
+
+.gm-levelup__panel::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 70%;
+  background: radial-gradient(closest-side, rgba(212, 92, 58, 0.35), transparent);
+  pointer-events: none;
+}
+
+.gm-levelup .gm-level {
+  --gm-level-size: 84px;
+  margin: 0 auto 16px;
+  animation: gm-level-spin 900ms var(--ease-out);
+}
+
+.gm-levelup__spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: gm-spark 1100ms var(--ease-out) forwards;
+}
+
+@keyframes gm-levelup-in {
+  0% { transform: translateY(24px) scale(0.92); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes gm-level-spin {
+  0% { transform: scale(0.3) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes gm-spark {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(220deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-xp__fill::after,
+  .gm-xp-pill.is-bump,
+  .gm-gain__total,
+  .gm-levelup,
+  .gm-levelup__panel,
+  .gm-levelup .gm-level,
+  .gm-levelup__spark { animation: none; }
+  .gm-levelup__spark { display: none; }
+}

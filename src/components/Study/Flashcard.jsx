@@ -114,7 +114,7 @@ export default function Flashcard({ card, onAnswer, index, total }) {
                 }}>
                   {result === 'correct'
                     ? <><CheckCircle style={{ width: 15, height: 15 }} /> Correto!</>
-                    : <><XCircle style={{ width: 15, height: 15 }} /> Incorreto — Resposta: {LETTER[card.correctOption]}</>
+                    : <><XCircle style={{ width: 15, height: 15 }} /> Incorreto. Resposta: {LETTER[card.correctOption]}</>
                   }
                 </div>
               )}

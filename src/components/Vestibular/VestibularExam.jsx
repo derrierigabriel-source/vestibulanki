@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, Fragment } from 'react'
 import { Flag, Clock, ChevronLeft, ChevronRight, Send, AlertTriangle } from 'lucide-react'
+import { getExam } from '../../vestibular/exams'
+import './vestibular.css'
 
 const LETTER = ['A', 'B', 'C', 'D']
 
@@ -13,12 +15,15 @@ function formatTime(seconds) {
 }
 
 export default function VestibularExam({ config, onFinish }) {
-  const { deckConfigs, timeLimit } = config
+  const { sections, timeLimit } = config
+  const combined = sections.length > 1
 
   const [questions] = useState(() => {
     const all = []
-    deckConfigs.forEach(({ deck, cards }) => {
-      cards.forEach((card) => all.push({ ...card, deckId: deck.id, deckName: deck.name, deckColor: deck.color }))
+    sections.forEach(({ examId, decks }) => {
+      decks.forEach(({ deck, cards }) => {
+        cards.forEach((card) => all.push({ ...card, examId, deckId: deck.id, deckName: deck.name, deckColor: deck.color }))
+      })
     })
     return all
   })
@@ -36,10 +41,10 @@ export default function VestibularExam({ config, onFinish }) {
       const blank = ans === undefined
       const correct = !blank && ans === q.correctOption
       const wrong = !blank && !correct
-      return { cardId: q.id, deckId: q.deckId, deckName: q.deckName, chosen: ans ?? null, correct, blank, wrong, question: q }
+      return { cardId: q.id, examId: q.examId, deckId: q.deckId, deckName: q.deckName, chosen: ans ?? null, correct, blank, wrong, question: q }
     })
-    onFinish({ results, duration, deckConfigs })
-  }, [questions, answers, timeLeft, timeLimit, onFinish, deckConfigs])
+    onFinish({ results, duration, sections })
+  }, [questions, answers, timeLeft, timeLimit, onFinish, sections])
 
   useEffect(() => {
     if (timeLeft <= 0) { handleSubmit(); return }
@@ -68,13 +73,31 @@ export default function VestibularExam({ config, onFinish }) {
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-2)' }}>
           {answered}/{questions.length} respondidas
         </span>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {deckConfigs.map(({ deck, cards }) => (
-            <div key={deck.id} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--fg-3)' }}>
-              <div style={{ width: 7, height: 7, borderRadius: 99, background: deck.color }} />
-              {deck.name.split(' ')[0]}
-            </div>
-          ))}
+        <div className="vx-progress">
+          {combined
+            ? sections.map(({ examId }) => {
+                const exam = getExam(examId)
+                const idxs = questions.map((qq, i) => (qq.examId === examId ? i : -1)).filter((i) => i >= 0)
+                const done = idxs.filter((i) => answers[i] !== undefined).length
+                return (
+                  <div key={examId} className="vx-progress__item" style={{ '--vx-color': exam.color }}>
+                    <strong style={{ color: exam.color }}>{exam.name}</strong>
+                    <div className="vx-progress__bar"><div style={{ width: `${idxs.length ? (done / idxs.length) * 100 : 0}%` }} /></div>
+                    {done}/{idxs.length}
+                  </div>
+                )
+              })
+            : sections[0].decks.map(({ deck }) => {
+                const idxs = questions.map((qq, i) => (qq.deckId === deck.id ? i : -1)).filter((i) => i >= 0)
+                const done = idxs.filter((i) => answers[i] !== undefined).length
+                return (
+                  <div key={deck.id} className="vx-progress__item" style={{ '--vx-color': deck.color }}>
+                    <div style={{ width: 7, height: 7, borderRadius: 99, background: deck.color }} />
+                    {deck.name.split(' ')[0]}
+                    <div className="vx-progress__bar"><div style={{ width: `${idxs.length ? (done / idxs.length) * 100 : 0}%` }} /></div>
+                  </div>
+                )
+              })}
         </div>
 
         <div className={`vest__timer${isLow ? ' is-low' : ''}`}>
@@ -98,9 +121,14 @@ export default function VestibularExam({ config, onFinish }) {
       <div className="vest__body">
         {/* Sidebar list */}
         <div className="vest__list">
-          {questions.map((_, i) => (
+          {questions.map((qq, i) => (
+            <Fragment key={i}>
+            {combined && (i === 0 || questions[i - 1].examId !== qq.examId) && (
+              <div className="vx-part-label" style={{ '--vx-color': getExam(qq.examId).color }}>
+                {getExam(qq.examId).name}
+              </div>
+            )}
             <button
-              key={i}
               onClick={() => setCurrent(i)}
               className={`vest__qbtn${current === i ? ' is-cur' : answers[i] !== undefined ? ' is-done' : ''}`}
             >
@@ -108,6 +136,7 @@ export default function VestibularExam({ config, onFinish }) {
               {!flagged.has(i) && <div style={{ width: 6, height: 6, borderRadius: 99, background: 'var(--border-strong)', flexShrink: 0 }} />}
               Q{i + 1}
             </button>
+            </Fragment>
           ))}
         </div>
 
@@ -115,8 +144,11 @@ export default function VestibularExam({ config, onFinish }) {
         <div className="vest__main">
           {/* Question header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <span className="vx-badge" style={{ '--vx-color': getExam(q.examId).color, fontSize: 11, padding: '2px 8px' }}>
+              {getExam(q.examId).name}
+            </span>
             <div style={{ width: 10, height: 10, borderRadius: 99, background: q.deckColor, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{q.deckName}</span>
+            <span style={{ fontSize: 12, color: 'var(--fg-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.deckName}</span>
             <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--fg-4)' }}>
               Questão {current + 1} de {questions.length}
             </span>

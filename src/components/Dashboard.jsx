@@ -7,7 +7,16 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
 } from 'recharts'
-import { Flame, Target, BookOpen, AlertCircle, TrendingUp, Calendar } from 'lucide-react'
+import { Target, BookOpen, AlertCircle, TrendingUp, Calendar, Pencil } from 'lucide-react'
+import { useGamification } from '../hooks/useGamification'
+import { useStudyDays } from '../hooks/useStudyDays'
+import { toDayKey, weekdayOfKey } from '../gamification/time'
+import StreakFlame from './Gamification/StreakFlame'
+import StreakCalendar from './Gamification/StreakCalendar'
+import DailyGoalRing from './Gamification/DailyGoalRing'
+import DailyGoalSettings from './Gamification/DailyGoalSettings'
+import XpBar from './Gamification/XpBar'
+import AchievementsPreview from './Gamification/AchievementsPreview'
 
 const QUEUE_COLORS = {
   urgent: '#EF4444',
@@ -19,12 +28,15 @@ const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 export default function Dashboard() {
   const { user } = useAuth()
+  // Streak, meta e histórico diário persistidos (Fase 1 da gamificação)
+  const {
+    streak, bestStreak, streakSecured, today, dailyGoal, goalPct, goalMet, setDailyGoal,
+  } = useGamification()
+  const { days: last7Days } = useStudyDays(7)
+  const [editingGoal, setEditingGoal] = useState(false)
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState({
-    streak: 0,
-    todayCards: 0,
-    dailyGoal: 20,
-    weekData: [],
+    iceByDay: {},
     queueDist: [],
     worstCards: [],
     totalDecks: 0,
@@ -64,58 +76,21 @@ export default function Dashboard() {
           .sort((a, b) => (a.iceScore ?? 50) - (b.iceScore ?? 50))
           .slice(0, 5)
 
-        // Week data (last 7 days)
-        const today = new Date()
-        const weekData = Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(today)
-          d.setDate(d.getDate() - (6 - i))
-          const label = DAYS[d.getDay()]
-          const dateStr = d.toDateString()
-          const daySessions = sessions.filter((s) => {
-            if (!s.date) return false
-            const sd = s.date.toDate ? s.date.toDate() : new Date(s.date)
-            return sd.toDateString() === dateStr
-          })
-          const cards = daySessions.reduce((sum, s) => sum + (s.cards?.length || 0), 0)
-          const ice = daySessions.length
-            ? Math.round(daySessions.reduce((s, sess) => s + (sess.ice || 0), 0) / daySessions.length)
-            : 0
-          return { label, cards, ice }
+        // ICE médio por dia (America/Sao_Paulo) das sessões recentes
+        const iceAcc = {}
+        sessions.forEach((s) => {
+          const key = toDayKey(s.date)
+          if (!key) return
+          iceAcc[key] = iceAcc[key] || { sum: 0, n: 0 }
+          iceAcc[key].sum += s.ice || 0
+          iceAcc[key].n += 1
         })
-
-        // Today's cards
-        const todaySessions = sessions.filter((s) => {
-          if (!s.date) return false
-          const sd = s.date.toDate ? s.date.toDate() : new Date(s.date)
-          return sd.toDateString() === today.toDateString()
-        })
-        const todayCards = todaySessions.reduce((sum, s) => sum + (s.cards?.length || 0), 0)
-
-        // Streak (simplified: count consecutive days with sessions)
-        let streak = 0
-        const d = new Date()
-        for (let i = 0; i < 365; i++) {
-          const dateStr = d.toDateString()
-          const hasSess = sessions.some((s) => {
-            if (!s.date) return false
-            const sd = s.date.toDate ? s.date.toDate() : new Date(s.date)
-            return sd.toDateString() === dateStr
-          })
-          if (hasSess) {
-            streak++
-            d.setDate(d.getDate() - 1)
-          } else if (i === 0) {
-            d.setDate(d.getDate() - 1)
-          } else {
-            break
-          }
-        }
+        const iceByDay = Object.fromEntries(
+          Object.entries(iceAcc).map(([k, v]) => [k, Math.round(v.sum / v.n)]),
+        )
 
         setStats({
-          streak,
-          todayCards,
-          dailyGoal: 20,
-          weekData,
+          iceByDay,
           queueDist,
           worstCards,
           totalDecks: decks.length,
@@ -139,37 +114,52 @@ export default function Dashboard() {
     )
   }
 
-  const goalPct = Math.min(100, Math.round((stats.todayCards / stats.dailyGoal) * 100))
+  // Cards por dia vêm do histórico persistido (users/{uid}/days)
+  const weekData = last7Days.map((d) => ({
+    label: DAYS[weekdayOfKey(d.key)],
+    cards: d.cards,
+    ice: stats.iceByDay[d.key] || 0,
+  }))
 
   return (
     <div className="space-y-4">
+      {/* Nível e XP */}
+      <div className="gm-card">
+        <XpBar />
+      </div>
+
       {/* Top KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Flame className="w-4 h-4 text-orange-500" />
+          <div className="flex items-center gap-2 mb-3">
             <span className="text-xs text-stone-500 dark:text-stone-400">Streak</span>
           </div>
-          <div className="text-3xl font-bold text-stone-900 dark:text-white">{stats.streak}</div>
-          <p className="text-xs text-stone-400 mt-0.5">dias consecutivos</p>
+          <StreakFlame streak={streak} best={bestStreak} secured={streakSecured} />
         </div>
 
         <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Target className="w-4 h-4 text-teal-500" />
-            <span className="text-xs text-stone-500 dark:text-stone-400">Hoje</span>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-teal-500" />
+              <span className="text-xs text-stone-500 dark:text-stone-400">Hoje</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditingGoal(true)}
+              className="p-1 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              aria-label="Editar meta diária"
+              title="Editar meta diária"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <div className="text-3xl font-bold text-stone-900 dark:text-white">{stats.todayCards}</div>
-          <div className="mt-2">
-            <div className="flex justify-between text-xs text-stone-400 mb-1">
-              <span>Meta: {stats.dailyGoal}</span>
-              <span>{goalPct}%</span>
-            </div>
-            <div className="h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-teal-500 rounded-full transition-all"
-                style={{ width: `${goalPct}%` }}
-              />
+          <div className="flex items-center gap-3">
+            <DailyGoalRing cards={today.cards} goal={dailyGoal} size={56} stroke={6} />
+            <div className="min-w-0">
+              <div className="text-3xl font-bold text-stone-900 dark:text-white leading-none">{today.cards}</div>
+              <p className="text-xs text-stone-400 mt-1">
+                {goalMet ? 'Meta batida!' : `Meta: ${dailyGoal} cards · ${goalPct}%`}
+              </p>
             </div>
           </div>
         </div>
@@ -195,6 +185,12 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Calendário de dias estudados */}
+      <StreakCalendar />
+
+      {/* Conquistas */}
+      <AchievementsPreview />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Bar chart */}
         <div className="lg:col-span-2 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-4">
@@ -205,7 +201,7 @@ export default function Dashboard() {
             </h3>
           </div>
           <ResponsiveContainer width="100%" height={160}>
-            <BarChart data={stats.weekData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
+            <BarChart data={weekData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
               <Tooltip
@@ -275,6 +271,14 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+      )}
+
+      {editingGoal && (
+        <DailyGoalSettings
+          currentGoal={dailyGoal}
+          onSave={setDailyGoal}
+          onClose={() => setEditingGoal(false)}
+        />
       )}
     </div>
   )

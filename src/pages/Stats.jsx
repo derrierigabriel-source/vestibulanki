@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getSessions, getSimulations } from '../services/statsService'
+import { examsLabel } from '../vestibular/exams'
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   BarChart, Bar,
@@ -53,10 +54,17 @@ export default function Stats() {
     points: s.totalPoints || 0,
   }))
 
-  const simChartData = simulations.map((s, i) => ({
-    label: formatDate(s.date) || `#${i + 1}`,
-    score: Number((s.score || 0).toFixed(2)),
-  }))
+  // Aproveitamento (%) permite comparar simulados de vestibulares e tamanhos diferentes.
+  // Simulados antigos (só UFPR) não têm maxScore: o máximo é o nº de questões.
+  const simChartData = simulations.map((s, i) => {
+    const max = s.maxScore || s.answers?.length || 0
+    return {
+      label: formatDate(s.date) || `#${i + 1}`,
+      exam: examsLabel(s.exams?.length ? s.exams : ['ufpr']),
+      score: Number((s.score || 0).toFixed(2)),
+      pct: max ? Math.round(((s.score || 0) / max) * 100) : 0,
+    }
+  })
 
   const avgIce = sessions.length
     ? Math.round(sessions.reduce((s, sess) => s + (sess.ice || 0), 0) / sessions.length)
@@ -119,15 +127,19 @@ export default function Stats() {
       {simChartData.length > 0 && (
         <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-4 mb-4">
           <h3 className="text-sm font-semibold text-stone-700 dark:text-stone-300 mb-4">
-            Evolução nos simulados UFPR
+            Evolução nos simulados (aproveitamento)
           </h3>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={simChartData} margin={{ left: -20, right: 10, top: 5, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#27272A" />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ background: '#1C1917', border: 'none', borderRadius: 12, fontSize: 12 }} />
-              <Bar dataKey="score" fill="#8B5CF6" radius={[4, 4, 0, 0]} name="Pontuação" />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
+              <Tooltip
+                contentStyle={{ background: '#1C1917', border: 'none', borderRadius: 12, fontSize: 12 }}
+                labelFormatter={(label, payload) => `${label} · ${payload?.[0]?.payload?.exam || ''}`}
+                formatter={(value, _name, item) => [`${value}% (${item.payload.score} pts)`, 'Aproveitamento']}
+              />
+              <Bar dataKey="pct" fill="#8B5CF6" radius={[4, 4, 0, 0]} name="Aproveitamento" />
             </BarChart>
           </ResponsiveContainer>
         </div>

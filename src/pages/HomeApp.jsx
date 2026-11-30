@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext'
 import { getDecks } from '../services/deckService'
 import { getCards } from '../services/cardService'
 import { getSessions } from '../services/statsService'
+import { useGamification } from '../hooks/useGamification'
+import XpBar from '../components/Gamification/XpBar'
 import {
   Flame, BookOpen, Play, GraduationCap, BarChart2,
   Layers, AlertCircle, Clock, CheckCircle, ArrowRight, Zap,
@@ -28,10 +30,10 @@ export default function HomeApp() {
   const [loading, setLoading] = useState(true)
   const [decks, setDecks] = useState([])
   const [deckStats, setDeckStats] = useState({}) // deckId -> { total, urgent, soon }
-  const [streak, setStreak] = useState(0)
-  const [todayCards, setTodayCards] = useState(0)
   const [lastSession, setLastSession] = useState(null)
-  const DAILY_GOAL = 20
+  // Streak e meta diária persistidos (Fase 1 da gamificação)
+  const { streak, streakSecured, today, dailyGoal, goalPct } = useGamification()
+  const todayCards = today.cards
 
   useEffect(() => {
     const load = async () => {
@@ -58,30 +60,6 @@ export default function HomeApp() {
         }
         setDeckStats(stats)
 
-        // Streak
-        let s = 0
-        const d = new Date()
-        for (let i = 0; i < 365; i++) {
-          const ds = d.toDateString()
-          const has = sessions.some(sess => {
-            if (!sess.date) return false
-            const sd = sess.date.toDate ? sess.date.toDate() : new Date(sess.date)
-            return sd.toDateString() === ds
-          })
-          if (has) { s++; d.setDate(d.getDate() - 1) }
-          else if (i === 0) { d.setDate(d.getDate() - 1) }
-          else break
-        }
-        setStreak(s)
-
-        // Today's cards
-        const today = new Date().toDateString()
-        const todaySess = sessions.filter(sess => {
-          if (!sess.date) return false
-          const sd = sess.date.toDate ? sess.date.toDate() : new Date(sess.date)
-          return sd.toDateString() === today
-        })
-        setTodayCards(todaySess.reduce((sum, s) => sum + (s.cards?.length || 0), 0))
         setLastSession(sessions[0] || null)
       } catch (e) {
         console.error(e)
@@ -92,7 +70,6 @@ export default function HomeApp() {
   }, [user.uid])
 
   const totalDue = Object.values(deckStats).reduce((s, d) => s + d.due, 0)
-  const goalPct = Math.min(100, Math.round((todayCards / DAILY_GOAL) * 100))
   const decksSorted = [...decks].sort((a, b) => {
     const da = deckStats[a.id]?.due || 0
     const db2 = deckStats[b.id]?.due || 0
@@ -136,44 +113,49 @@ export default function HomeApp() {
             </p>
           ) : (
             <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--success)' }}>
-              Tudo em dia — nenhum card pendente agora!
+              Tudo em dia! Nenhum card pendente agora.
             </p>
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {streak > 0 && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 7,
-              padding: '8px 14px', borderRadius: 12,
-              background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.25)',
-            }}>
-              <Flame style={{ width: 18, height: 18, color: '#F59E0B' }} />
-              <span style={{ fontWeight: 700, fontSize: 18, color: '#F59E0B', fontVariantNumeric: 'tabular-nums' }}>
-                {streak}
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>dias</span>
-            </div>
-          )}
-          <div style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4,
-            padding: '8px 14px', borderRadius: 12,
-            background: 'var(--surface-2)', border: '1px solid var(--border)',
-            minWidth: 110,
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--fg-4)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Hoje</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--fg-1)' }}>{todayCards}/{DAILY_GOAL}</span>
-            </div>
-            <div style={{ width: '100%', height: 4, background: 'var(--border-subtle)', borderRadius: 99, overflow: 'hidden' }}>
+        {/* Dois blocos do mesmo tamanho: rótulo em cima, valor embaixo */}
+        <div className="home-stats">
+          <div
+            className="home-stat home-stat--streak"
+            style={{ opacity: streak > 0 && !streakSecured ? 0.7 : 1 }}
+            title={streakSecured ? 'Sequência garantida hoje' : 'Conclua uma sessão ou um simulado hoje para manter a sequência'}
+          >
+            <span className="home-stat__label">Sequência</span>
+            <span className="home-stat__value">
+              <Flame style={{ width: 17, height: 17, color: '#F59E0B', flexShrink: 0 }} />
+              <strong style={{ color: '#F59E0B' }}>{streak}</strong>
+              <small>{streak === 1 ? 'dia' : 'dias'}</small>
+            </span>
+            <span className="home-stat__hint">{streakSecured ? 'Garantida hoje' : 'Estude para manter'}</span>
+          </div>
+          <div className="home-stat">
+            <span className="home-stat__label">Hoje</span>
+            <span className="home-stat__value">
+              <strong>{todayCards}</strong>
+              <small>/ {dailyGoal} cards</small>
+            </span>
+            <div className="home-stat__bar">
               <div style={{
-                height: '100%', width: `${goalPct}%`, borderRadius: 99,
+                width: `${goalPct}%`,
                 background: goalPct >= 100 ? 'var(--success)' : 'linear-gradient(90deg, var(--accent), var(--accent-hover))',
-                transition: 'width 600ms var(--ease-out)',
               }} />
             </div>
           </div>
         </div>
       </div>
+
+      {/* Nível e XP (gamificação) */}
+      <Link to="/dashboard" style={{
+        display: 'block', textDecoration: 'none',
+        background: 'var(--surface)', border: '1px solid var(--border)',
+        borderRadius: 20, padding: '16px 20px',
+      }}>
+        <XpBar />
+      </Link>
 
       {/* Quick actions */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
@@ -312,7 +294,7 @@ export default function HomeApp() {
                   }}
                 >
                   <Play style={{ width: 11, height: 11 }} />
-                  {s.due > 0 ? `${s.due}` : '—'}
+                  {s.due > 0 ? `${s.due}` : '0'}
                 </Link>
               </div>
             )

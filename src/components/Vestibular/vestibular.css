@@ -1,0 +1,139 @@
+/* Seleção de vestibulares e simulado combinado */
+
+.vx-wrap { max-width: 640px; margin: 0 auto; width: 100%; }
+
+.vx-steps {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--fg-4); margin-bottom: 14px;
+}
+.vx-steps button {
+  background: none; border: none; padding: 0; font: inherit; color: var(--fg-3);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.vx-steps .is-active { color: var(--accent); font-weight: 600; }
+
+.vx-title { margin: 0; font-size: 19px; font-weight: 700; color: var(--fg-1); }
+.vx-sub { margin: 4px 0 18px; font-size: 13px; color: var(--fg-3); line-height: 1.5; }
+
+.vx-exams {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+@media (max-width: 420px) { .vx-exams { grid-template-columns: 1fr; } }
+
+.vx-exam {
+  position: relative; text-align: left;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 16px 16px 14px; border-radius: var(--r-xl);
+  background: var(--surface); border: 1px solid var(--border-strong);
+  cursor: pointer; color: inherit; font: inherit;
+  transition: border-color 140ms, box-shadow 140ms, transform 140ms;
+}
+.vx-exam::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--vx-color);
+}
+.vx-exam:hover { transform: translateY(-1px); box-shadow: var(--shadow-2, 0 4px 14px rgba(0,0,0,.12)); }
+.vx-exam.is-sel {
+  border-color: var(--vx-color);
+  box-shadow: 0 0 0 1px var(--vx-color), 0 6px 20px color-mix(in srgb, var(--vx-color) 18%, transparent);
+  background: color-mix(in srgb, var(--vx-color) 7%, var(--surface));
+}
+.vx-exam__check {
+  position: absolute; top: 12px; right: 12px;
+  width: 22px; height: 22px; border-radius: 99px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--border-strong); font-size: 11px; font-weight: 700; color: #fff;
+}
+.vx-exam.is-sel .vx-exam__check { background: var(--vx-color); border-color: var(--vx-color); }
+.vx-exam__name { font-size: 20px; font-weight: 800; color: var(--fg-1); letter-spacing: -0.01em; }
+.vx-exam__full { font-size: 11px; color: var(--fg-4); padding-right: 26px; }
+.vx-exam__tag {
+  align-self: flex-start; margin-top: 6px;
+  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+  color: var(--vx-color); background: color-mix(in srgb, var(--vx-color) 13%, transparent);
+}
+.vx-exam__rules { margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--fg-3); line-height: 1.6; }
+.vx-exam__rules li::before { content: '·'; margin-right: 6px; color: var(--vx-color); font-weight: 700; }
+
+.vx-section {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl); padding: 16px; margin-bottom: 12px;
+}
+.vx-section__head { display: flex; align-items: center; gap: 8px; }
+.vx-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px;
+  color: #fff; background: var(--vx-color, var(--accent));
+}
+.vx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.vx-chips span {
+  font-size: 11px; padding: 2px 8px; border-radius: 99px;
+  background: var(--surface-2); color: var(--fg-3);
+}
+
+.vx-deck {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: var(--r-lg);
+  border: 1px solid var(--border-strong); cursor: pointer;
+  transition: border-color 120ms, background 120ms;
+}
+.vx-deck.is-sel {
+  border-color: var(--vx-color, var(--accent));
+  background: color-mix(in srgb, var(--vx-color, var(--accent)) 8%, transparent);
+}
+.vx-deck.is-off { opacity: 0.45; cursor: default; }
+.vx-deck__name {
+  margin: 0; font-size: 13px; font-weight: 600; color: var(--fg-1);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vx-count {
+  width: 56px; padding: 4px 8px; text-align: center; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--vx-color, var(--accent)); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--fg-1); outline: none;
+}
+
+.vx-pill {
+  padding: 6px 14px; border-radius: var(--r-md); font-size: 13px; font-weight: 500;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--fg-3);
+  cursor: pointer; transition: all 120ms;
+}
+.vx-pill.is-sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+.vx-summary {
+  background: var(--surface-2); border-radius: var(--r-xl); padding: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;
+}
+
+.vx-cta {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 24px;
+}
+.vx-back {
+  display: flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: var(--r-lg);
+  border: 1px solid var(--border-strong); background: transparent; color: var(--fg-2);
+  font-size: 14px; font-weight: 500; cursor: pointer;
+}
+
+/* Prova: marcador de parte e progresso por vestibular */
+.vx-part-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--vx-color, var(--fg-4)); padding: 8px 4px 2px;
+}
+.vx-progress { display: flex; gap: 10px; flex-wrap: wrap; }
+.vx-progress__item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg-3); }
+.vx-progress__bar { width: 46px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.vx-progress__bar > div { height: 100%; background: var(--vx-color); transition: width 200ms; }
+
+/* Resultado */
+.vx-result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.vx-score {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--vx-color); border-radius: var(--r-xl);
+  padding: 18px 16px; text-align: center;
+}
+.vx-score__value { font-size: 40px; font-weight: 800; color: var(--fg-1); line-height: 1; font-family: var(--font-display); }
+.vx-status {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+  padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600;
+}
+.vx-status.is-ok { background: var(--success-soft); color: var(--success); }
+.vx-status.is-low { background: var(--warning-soft); color: var(--warning); }

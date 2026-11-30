@@ -162,7 +162,7 @@ const DECKS = [
       },
       {
         front: 'Explique o princípio da conservação de energia com um exemplo.',
-        back: 'Energia total de sistema isolado é constante — só se transforma. Exemplo: pedra em queda converte Ep em Ec.',
+        back: 'Energia total de sistema isolado é constante, só se transforma. Exemplo: pedra em queda converte Ep em Ec.',
         difficulty: 'hard',
         type: 'open',
         options: [],

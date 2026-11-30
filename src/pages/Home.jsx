@@ -9,7 +9,7 @@ const FEATURES = [
   {
     icon: Brain,
     title: 'Estude do jeito certo',
-    desc: 'O app decide quais cards você precisa rever hoje — você só precisa estudar. Nada de perder tempo com o que você já sabe.',
+    desc: 'O app decide quais cards você precisa rever hoje. Você só precisa estudar. Nada de perder tempo com o que você já sabe.',
   },
   {
     icon: Target,
@@ -19,7 +19,7 @@ const FEATURES = [
   {
     icon: GraduationCap,
     title: 'Simulado do Vestibular',
-    desc: 'Faça simulados no estilo UFPR com timer, placar oficial e gabarito completo. Treine exatamente como na prova.',
+    desc: 'Simulados de UFPR, ENEM, FUVEST e ITA, sozinhos ou combinados, com timer, regra de cada prova e gabarito completo.',
   },
   {
     icon: BarChart2,
@@ -32,7 +32,7 @@ const HOW_IT_WORKS = [
   {
     step: '01',
     title: 'Crie seus baralhos',
-    desc: 'Adicione os assuntos que você está estudando — ou deixe a IA criar os cards pra você em segundos.',
+    desc: 'Adicione os assuntos que você está estudando ou deixe a IA criar os cards pra você em segundos.',
   },
   {
     step: '02',
@@ -105,7 +105,7 @@ export default function Home() {
 
         <p className="text-base sm:text-lg text-stone-500 dark:text-stone-400 max-w-xl mb-10 leading-relaxed">
           O VestibulAnki usa repetição espaçada para você revisar cada assunto no momento
-          certo — nem antes de precisar, nem depois de esquecer. É a forma mais eficiente
+          certo: nem antes de precisar, nem depois de esquecer. É a forma mais eficiente
           de estudar para o vestibular.
         </p>
 
@@ -185,7 +185,7 @@ export default function Home() {
               'Geração automática de cards com Inteligência Artificial',
               'Repetição espaçada que prioriza o que você está esquecendo',
               'Pontuação ICE que mede o domínio real do conteúdo',
-              'Simulado no formato oficial do vestibular UFPR',
+              'Simulados UFPR, ENEM, FUVEST e ITA, sozinhos ou combinados',
               'Histórico completo de desempenho com gráficos',
               'Funciona no celular e no computador',
               'Modo escuro para estudar à noite',
@@ -218,7 +218,7 @@ export default function Home() {
               to="/login"
               className="inline-flex items-center gap-2 px-8 py-3.5 bg-white text-teal-700 font-bold rounded-xl hover:bg-teal-50 transition-colors"
             >
-              Começar agora — é grátis <ArrowRight className="w-4 h-4" />
+              Começar agora, é grátis <ArrowRight className="w-4 h-4" />
             </Link>
           )}
         </div>
@@ -226,7 +226,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="border-t border-stone-200 dark:border-stone-800 py-6 text-center text-xs text-stone-400 dark:text-stone-600">
-        VestibulAnki — Estudo inteligente para o vestibular
+        VestibulAnki · Estudo inteligente para o vestibular
       </footer>
 
     </div>

@@ -1,0 +1,268 @@
+/* Gamificação, Fase 1 (streak, calendário e meta diária).
+   Usa apenas tokens do design system, então funciona nos temas claro e escuro. */
+
+.gm-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 16px 18px;
+}
+
+.gm-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.gm-card__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gm-muted { color: var(--fg-3); font-size: 12px; }
+
+/* ── Streak ─────────────────────────────────────────────── */
+.gm-streak {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gm-streak__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  color: var(--fg-4);
+  border: 1px solid var(--border);
+  transition: background var(--dur-base), color var(--dur-base);
+}
+
+.gm-streak.is-active .gm-streak__icon {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.gm-streak.is-active .gm-streak__icon svg {
+  animation: gm-flicker 2.4s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+
+.gm-streak__value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fg-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-streak__value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-3);
+  margin-left: 4px;
+}
+
+/* Cards estreitos (grade 2×2 no celular): ícone acima do número */
+@media (max-width: 480px) {
+  .gm-streak { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .gm-streak__icon { width: 36px; height: 36px; border-radius: 11px; }
+}
+
+@keyframes gm-flicker {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.06) rotate(-2deg); }
+  60% { transform: scale(0.97) rotate(2deg); }
+}
+
+/* ── Calendário ─────────────────────────────────────────── */
+.gm-cal {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.gm-cal__labels {
+  display: grid;
+  grid-template-rows: repeat(7, var(--gm-cell));
+  gap: 3px;
+  font-size: 9px;
+  color: var(--fg-4);
+  line-height: var(--gm-cell);
+}
+
+.gm-cal__grid {
+  display: grid;
+  grid-template-rows: repeat(7, var(--gm-cell));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--gm-cell);
+  gap: 3px;
+}
+
+.gm-cal__cell {
+  width: var(--gm-cell);
+  height: var(--gm-cell);
+  border-radius: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+  transition: transform var(--dur-fast);
+}
+
+.gm-cal__cell:hover { transform: scale(1.25); }
+.gm-cal__cell[data-level='1'] { background: rgba(13, 148, 136, 0.28); border-color: transparent; }
+.gm-cal__cell[data-level='2'] { background: rgba(13, 148, 136, 0.5); border-color: transparent; }
+.gm-cal__cell[data-level='3'] { background: rgba(13, 148, 136, 0.75); border-color: transparent; }
+.gm-cal__cell[data-level='4'] { background: var(--accent-2); border-color: transparent; }
+.gm-cal__cell.is-goal { box-shadow: inset 0 0 0 1.5px var(--warning); }
+/* Ponto laranja: dia com tarefa concluída (conta para o streak) */
+.gm-cal__cell.is-streak { position: relative; }
+.gm-cal__cell.is-streak::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.gm-cal__cell.is-today { outline: 1.5px solid var(--fg-2); outline-offset: 1px; }
+.gm-cal__cell.is-future { visibility: hidden; }
+
+.gm-cal__legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+
+.gm-cal__legend .gm-cal__cell:hover { transform: none; }
+
+/* ── Meta diária ────────────────────────────────────────── */
+.gm-goal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.gm-ring__track { stroke: var(--border); }
+.gm-ring__bar { stroke: var(--accent); transition: stroke-dashoffset var(--dur-slow) var(--ease-out); }
+.gm-ring.is-done .gm-ring__bar { stroke: var(--success); }
+
+.gm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+}
+
+.gm-btn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.gm-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.gm-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.gm-btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+/* ── Modal da meta ──────────────────────────────────────── */
+.gm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 16px;
+  animation: gm-fade var(--dur-base) var(--ease-out);
+}
+
+@media (min-width: 640px) {
+  .gm-modal { align-items: center; }
+}
+
+.gm-modal__panel {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 20px;
+  box-shadow: var(--shadow-3);
+  animation: gm-rise var(--dur-base) var(--ease-out);
+}
+
+.gm-presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.gm-preset {
+  padding: 10px 0;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg-1);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+
+.gm-preset.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.gm-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg-1);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.gm-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+@keyframes gm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gm-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-streak.is-active .gm-streak__icon svg,
+  .gm-modal,
+  .gm-modal__panel { animation: none; }
+}

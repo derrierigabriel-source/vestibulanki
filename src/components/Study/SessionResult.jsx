@@ -1,4 +1,5 @@
 import { Trophy, Target, Clock, RotateCcw, Home, TrendingUp } from 'lucide-react'
+import XpGainSummary from '../Gamification/XpGainSummary'
 
 function IceBadge({ ice }) {
   if (ice >= 80) return { label: 'Excelente', color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20' }
@@ -36,7 +37,7 @@ export default function SessionResult({ stats, deckName, onRestart, onHome }) {
       {/* ICE */}
       <div className={`rounded-2xl p-5 mb-4 text-center ${badge.bg}`}>
         <p className="text-sm font-medium text-stone-500 dark:text-stone-400 mb-1">
-          ICE — Índice de Confiabilidade
+          ICE (Índice de Confiabilidade)
         </p>
         <div className={`text-5xl font-bold ${badge.color} mb-1`}>{ice}%</div>
         <p className={`text-sm font-semibold ${badge.color}`}>{badge.label}</p>
@@ -66,6 +67,16 @@ export default function SessionResult({ stats, deckName, onRestart, onHome }) {
           <p className="text-xs text-stone-400 mt-0.5">Tempo</p>
         </div>
       </div>
+
+      {/* XP ganho (gamificação) */}
+      {stats.xpEvents && (
+        <div className="mb-4">
+          <XpGainSummary
+            events={stats.xpEvents}
+            note={cards.length < 5 ? 'Sessões com 5 cards ou mais também rendem bônus de conclusão.' : null}
+          />
+        </div>
+      )}
 
       {/* Card breakdown */}
       {cards.length > 0 && (

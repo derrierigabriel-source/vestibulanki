@@ -1,9 +1,306 @@
 rules_version = '2';
+
+// VestibulAnki — regras do Firestore
+// Fase 1 da gamificação: dados continuam privados por usuário, com validação
+// de streak, meta diária, histórico de dias e da migração histórica.
+//
+// Fase 3: conquistas somente-criação, com recompensa de XP vinculada.
+// Fase 2: registro de XP (xpEvents) somente-criação, XP total conferido contra
+// os eventos do mesmo batch e teto diário de 600 XP.
+//
+// Observação: estas regras limitam formatos, incrementos e datas, mas o cliente
+// ainda é a fonte dos dados. Validação forte de XP/ranking ficará em Cloud
+// Functions numa fase futura (arquitetura híbrida).
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null 
-                         && request.auth.uid == userId;
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Datas em America/Sao_Paulo (UTC-3 fixo desde 2019) ────────────────
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function spDayKey(t) {
+      let local = t - duration.value(3, 'h');
+      return string(local.year()) + '-' + pad2(local.month()) + '-' + pad2(local.day());
+    }
+
+    function todayKey() {
+      return spDayKey(request.time);
+    }
+
+    // Tolerância de um dia para atividades que cruzam a meia-noite ou
+    // ficaram alguns minutos na fila offline.
+    function isRecentDay(key) {
+      return key == todayKey() || key == spDayKey(request.time - duration.value(1, 'd'));
+    }
+
+    function isDayKey(key) {
+      return key is string && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isCount(v) {
+      return v is int && v >= 0;
+    }
+
+    match /users/{userId} {
+      function validProfile() {
+        let d = request.resource.data;
+        return (!('dailyGoal' in d) || (d.dailyGoal is int && d.dailyGoal >= 1 && d.dailyGoal <= 500))
+          && (!('streak' in d) || isCount(d.streak))
+          && (!('lastStudyDate' in d) || d.lastStudyDate == null || d.lastStudyDate is timestamp)
+          && (!('seeded' in d) || d.seeded is bool);
+      }
+
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validProfile();
+      allow delete: if false;
+
+      // ── Baralhos e cards (sem mudança de comportamento) ─────────────────
+      match /decks/{deckId} {
+        allow read, write: if isOwner(userId);
+
+        match /cards/{cardId} {
+          allow read, write: if isOwner(userId);
+        }
+      }
+
+      // ── Histórico de sessões e simulados ─────────────────────────────────
+      // Somente criação: o histórico original nunca é alterado, e registrar a
+      // mesma sessão (mesmo ID) duas vezes falha — o batch inteiro é rejeitado.
+      function validActivityDoc() {
+        let d = request.resource.data;
+        return !('gv' in d) || (
+          d.gv is int
+          && isDayKey(d.dayKey) && isRecentDay(d.dayKey)
+          && d.date == request.time
+        );
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && validActivityDoc()
+          && (!('gv' in request.resource.data) || request.resource.data.status in ['completed', 'partial']);
+        allow update, delete: if false;
+      }
+
+      match /simulations/{simulationId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && validActivityDoc();
+        allow update, delete: if false;
+      }
+
+      // ── Estado da gamificação ────────────────────────────────────────────
+      function statePath() {
+        return /databases/$(database)/documents/users/$(userId)/gamification/state;
+      }
+
+      function xpEventPath(id) {
+        return /databases/$(database)/documents/users/$(userId)/xpEvents/$(id);
+      }
+
+      function migrationRunning() {
+        let st = get(statePath()).data;
+        return 'migrations' in st && st.migrations.get('days_v1', '') == 'running';
+      }
+
+      match /gamification/{docId} {
+        function validStreak(s) {
+          return s is map
+            && s.keys().hasOnly(['current', 'best', 'lastDay'])
+            && isCount(s.current) && isCount(s.best) && s.best >= s.current
+            && (s.lastDay == null || (isDayKey(s.lastDay) && s.lastDay <= todayKey()));
+        }
+
+        function validState() {
+          let d = request.resource.data;
+          return d.keys().hasOnly([
+              'schemaVersion', 'streak', 'migrations', 'createdAt', 'updatedAt', 'migratedAt',
+              'xp', 'lastEvents'
+            ])
+            && d.schemaVersion is int
+            && validStreak(d.streak)
+            && (!('xp' in d) || isCount(d.xp))
+            && (!('lastEvents' in d) || (d.lastEvents is list && d.lastEvents.size() <= 2))
+            && d.migrations is map
+            && d.migrations.get('days_v1', '') in ['running', 'done'];
+        }
+
+        // Concluídas, as migrações não podem voltar a rodar.
+        function migrationTransitionOk() {
+          let prev = resource.data.migrations;
+          let next = request.resource.data.migrations;
+          return (prev.get('days_v1', '') != 'done' || next.get('days_v1', '') == 'done')
+            && (prev.get('xp_v2', '') != 'done' || next.get('xp_v2', '') == 'done');
+        }
+
+        // Evento de XP criado nesta mesma requisição (não um evento antigo reaproveitado).
+        function freshAmount(id) {
+          let e = getAfter(xpEventPath(id));
+          return e != null && e.data.createdAt == request.time ? e.data.amount : -1;
+        }
+
+        // O XP só sobe exatamente a soma dos eventos criados neste batch
+        // (listados em lastEvents, no máximo 2: card + meta diária).
+        function xpTransitionOk() {
+          let prevXp = resource.data.get('xp', 0);
+          let nextXp = request.resource.data.get('xp', 0);
+          let ids = request.resource.data.get('lastEvents', []);
+          return nextXp == prevXp
+            || (
+              nextXp > prevXp
+              && ids != resource.data.get('lastEvents', [])
+              && ids.size() >= 1
+              && eventsSumOk(ids, nextXp - prevXp)
+            );
+        }
+
+        function eventsSumOk(ids, delta) {
+          let a0 = freshAmount(ids[0]);
+          let a1 = ids.size() > 1 ? freshAmount(ids[1]) : 0;
+          return a0 > 0 && a1 >= 0 && (ids.size() == 1 || a1 > 0) && a0 + a1 == delta;
+        }
+
+        // Fora da migração, o streak só avança um dia por vez, reinicia em 1
+        // ou permanece igual; o recorde nunca diminui; o dia precisa ser recente.
+        function streakTransitionOk() {
+          let prev = resource.data.streak;
+          let next = request.resource.data.streak;
+          return resource.data.migrations.get('days_v1', '') == 'running'
+            || next == prev
+            || (
+              next.best >= prev.best
+              && next.lastDay != null && isRecentDay(next.lastDay)
+              && (prev.lastDay == null || next.lastDay > prev.lastDay)
+              && (next.current == 1 || next.current == prev.current + 1)
+            );
+        }
+
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && docId == 'state' && validState()
+          && request.resource.data.get('xp', 0) == 0;
+        allow update: if isOwner(userId) && docId == 'state' && validState()
+          && migrationTransitionOk() && streakTransitionOk() && xpTransitionOk();
+        allow delete: if false;
+      }
+
+      // ── Registro de XP (users/{uid}/xpEvents/{id}) ───────────────────────
+      // Somente criação: o mesmo ganho (mesmo ID) nunca é pontuado duas vezes.
+      // Limites por tipo espelham src/gamification/xpRules.js.
+      match /xpEvents/{eventId} {
+        function validXpEvent() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['type', 'amount', 'dayKey', 'sourceId', 'breakdown', 'createdAt'])
+            && d.createdAt == request.time
+            && d.amount is int && d.amount > 0
+            && d.sourceId is string
+            && (!('breakdown' in d) || d.breakdown is map)
+            && isDayKey(d.dayKey) && isRecentDay(d.dayKey)
+            && (
+              (d.type == 'card' && d.amount <= 2 && eventId.matches('^card_.+'))
+              || (d.type == 'session' && d.amount <= 10 && eventId.matches('^session_.+'))
+              || (d.type == 'simulation' && d.amount <= 600 && eventId.matches('^sim_.+'))
+              || (d.type == 'goal' && d.amount <= 20 && eventId == 'goal_' + d.dayKey
+                  && getAfter(/databases/$(database)/documents/users/$(userId)/days/$(d.dayKey)).data.get('goalMet', false) == true)
+              || (d.type == 'migration' && eventId == 'migration_xp_v2'
+                  && get(statePath()).data.migrations.get('xp_v2', '') != 'done')
+              // Recompensa de conquista: amarrada à conquista criada neste mesmo batch
+              || (d.type == 'achievement' && d.amount <= 100 && eventId == 'ach_' + d.sourceId
+                  && achievementCreatedNow(d.sourceId, d.amount))
+            );
+        }
+
+        function achievementCreatedNow(achId, amount) {
+          let a = getAfter(/databases/$(database)/documents/users/$(userId)/achievements/$(achId));
+          return a != null && a.data.unlockedAt == request.time && a.data.xpReward == amount;
+        }
+
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && validXpEvent();
+        allow update, delete: if false;
+      }
+
+      // ── Conquistas (users/{uid}/achievements/{id}) ───────────────────────
+      // Somente criação: cada conquista é desbloqueada (e recompensada) uma única vez.
+      match /achievements/{achId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && achId.matches('^[a-z0-9_]{2,40}$')
+          && request.resource.data.keys().hasOnly(['unlockedAt', 'xpReward', 'rarity', 'category'])
+          && request.resource.data.unlockedAt == request.time
+          && request.resource.data.xpReward in [10, 25, 50, 100]
+          && request.resource.data.rarity in ['common', 'rare', 'epic', 'legendary']
+          && request.resource.data.category is string;
+        allow update, delete: if false;
+      }
+
+      // ── Histórico diário (users/{uid}/days/{YYYY-MM-DD}) ─────────────────
+      match /days/{dayKey} {
+        function prevValue(field) {
+          return resource == null ? 0 : resource.data.get(field, 0);
+        }
+
+        function counterOk(field, maxStep) {
+          let next = request.resource.data.get(field, 0);
+          let prev = prevValue(field);
+          return isCount(next) && next >= prev && next - prev <= maxStep;
+        }
+
+        function countersOk() {
+          return counterOk('cards', 1)
+            && counterOk('correct', 1)
+            && counterOk('sessions', 1)
+            && counterOk('partialSessions', 1)
+            && counterOk('simulations', 1)
+            && request.resource.data.get('correct', 0) <= request.resource.data.get('cards', 0)
+            // XP do dia: só aumenta e respeita o teto diário de 600
+            && counterOk('xp', 600)
+            && request.resource.data.get('xp', 0) <= 600;
+        }
+
+        function liveChanged() {
+          return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+            .hasAny(['cards', 'correct', 'sessions', 'partialSessions', 'simulations', 'xp']);
+        }
+
+        function legacyChanged() {
+          return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['legacy']);
+        }
+
+        function validLegacy(l) {
+          return l is map
+            && l.keys().hasOnly(['cards', 'correct', 'sessions', 'simulations'])
+            && isCount(l.get('cards', 0)) && isCount(l.get('correct', 0))
+            && isCount(l.get('sessions', 0)) && isCount(l.get('simulations', 0))
+            && l.get('correct', 0) <= l.get('cards', 0);
+        }
+
+        function validDay() {
+          let d = request.resource.data;
+          return d.keys().hasOnly([
+              'cards', 'correct', 'sessions', 'partialSessions', 'simulations',
+              'legacy', 'goal', 'goalMet', 'updatedAt', 'xp'
+            ])
+            && (!('goal' in d) || (d.goal is int && d.goal >= 1 && d.goal <= 500))
+            && (!('goalMet' in d) || d.goalMet is bool)
+            && (!('legacy' in d) || validLegacy(d.legacy))
+            // Meta batida não pode ser desmarcada
+            && (resource == null || resource.data.get('goalMet', false) == false || d.get('goalMet', false) == true);
+        }
+
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isDayKey(dayKey) && dayKey <= todayKey()
+          && validDay()
+          && countersOk()
+          && (!liveChanged() || isRecentDay(dayKey))
+          && (!legacyChanged() || migrationRunning());
+        allow delete: if false;
+      }
     }
   }
 }

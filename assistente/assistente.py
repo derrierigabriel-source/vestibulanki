@@ -19,7 +19,7 @@ from base_conhecimento import buscar_guias, guias
 from perfil import Trecho, montar_relatorio
 from prompts import VERSOES
 
-MODELO = os.getenv("ASSISTENTE_MODELO", "gemini-2.5-flash")
+MODELO = os.getenv("ASSISTENTE_MODELO", "gemini-3.5-flash-lite")
 MAX_HISTORICO = 6  # últimas mensagens da conversa enviadas ao modelo
 
 _CITACAO = re.compile(r"\[([A-Z]{2,3}(?:-\d+)?(?:\s*[,;]\s*[A-Z]{2,3}(?:-\d+)?)*)\]")

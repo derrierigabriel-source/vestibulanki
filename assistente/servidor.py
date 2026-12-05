@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from collections import defaultdict, deque
 
-import anthropic
+from google.genai import errors
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -91,13 +91,11 @@ def atender(pedido: Pedido, authorization: str | None) -> dict:
     try:
         r = responder(pedido.pergunta, pedido.dados,
                       [m.model_dump() for m in pedido.historico], versao="v3")
-    except anthropic.AuthenticationError:
-        raise HTTPException(500, "Chave da API Anthropic inválida no servidor do assistente.")
-    except anthropic.RateLimitError:
-        raise HTTPException(503, "Muitas perguntas ao mesmo tempo. Tente de novo em instantes.")
-    except anthropic.APIConnectionError:
-        raise HTTPException(503, "Sem conexão com o serviço de IA.")
-    except anthropic.APIStatusError as e:
-        print("ERRO ANTHROPIC:", e.status_code, e.body)  # aparece no log do servidor
-        raise HTTPException(502, f"Erro no serviço de IA ({e.status_code}): {e.message}")
+    except errors.APIError as e:
+        print("ERRO GEMINI:", e.code, e.message)
+        if e.code == 429:
+            raise HTTPException(503, "Limite do serviço de IA atingido. Tente de novo em instantes.")
+        if e.code in (401, 403):
+            raise HTTPException(500, "Chave da API inválida no servidor do assistente.")
+        raise HTTPException(502, f"Erro no serviço de IA ({e.code}).")
     return {"resposta": r.texto, "fontes": r.fontes, "ids_invalidos": r.ids_invalidos}

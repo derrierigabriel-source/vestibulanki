@@ -12,26 +12,26 @@ import os
 import re
 from dataclasses import dataclass, field
 
-import anthropic
+from google import genai
+from google.genai import types
 
 from base_conhecimento import buscar_guias, guias
 from perfil import Trecho, montar_relatorio
 from prompts import VERSOES
 
-MODELO = os.getenv("ASSISTENTE_MODELO", "claude-opus-5-5")
-ESFORCO = os.getenv("ASSISTENTE_ESFORCO", "medium")
+MODELO = os.getenv("ASSISTENTE_MODELO", "gemini-2.5-flash")
 MAX_HISTORICO = 6  # últimas mensagens da conversa enviadas ao modelo
 
 _CITACAO = re.compile(r"\[([A-Z]{2,3}(?:-\d+)?(?:\s*[,;]\s*[A-Z]{2,3}(?:-\d+)?)*)\]")
 _ID_TRILHA = re.compile(r"\bTRI-\d+\b")
 
-_cliente: anthropic.Anthropic | None = None
+_cliente = None
 
 
-def cliente() -> anthropic.Anthropic:
+def cliente():
     global _cliente
     if _cliente is None:
-        _cliente = anthropic.Anthropic()  # lê ANTHROPIC_API_KEY do ambiente
+        _cliente = genai.Client()  # lê GEMINI_API_KEY do ambiente
     return _cliente
 
 
@@ -90,21 +90,19 @@ def responder(pergunta: str, dados: dict, historico: list[dict] | None = None,
         mensagens.pop(0)
     mensagens.append({"role": "user", "content": pergunta})
 
-    resp = cliente().beta.messages.create(
+    contents = [
+        types.Content(role="user" if m["role"] == "user" else "model",
+                      parts=[types.Part(text=m["content"])])
+        for m in mensagens
+    ]
+    resp = cliente().models.generate_content(
         model=MODELO,
-        max_tokens=16000,
-        system=system,
-        messages=mensagens,
-        output_config={"effort": ESFORCO},
-        # Se o filtro de segurança recusar, o próprio servidor tenta outro modelo.
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        contents=contents,
+        config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=1500),
     )
-
-    if resp.stop_reason == "refusal":
+    texto = (resp.text or "").strip()
+    if not texto:
         texto = "Não consegui responder a essa pergunta. Tente reformular falando do seu estudo no app."
-    else:
-        texto = "".join(b.text for b in resp.content if b.type == "text").strip()
 
     fontes, invalidos = verificar_citacoes(texto, contexto)
     return Resposta(
@@ -113,7 +111,7 @@ def responder(pergunta: str, dados: dict, historico: list[dict] | None = None,
         ids_invalidos=invalidos,
         contexto_ids=[t.id for t in contexto],
         versao=versao,
-        modelo=resp.model,
-        tokens_entrada=resp.usage.input_tokens,
-        tokens_saida=resp.usage.output_tokens,
+        modelo=MODELO,
+        tokens_entrada=resp.usage_metadata.prompt_token_count or 0,
+        tokens_saida=resp.usage_metadata.candidates_token_count or 0,
     )

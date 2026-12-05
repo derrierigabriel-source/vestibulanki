@@ -98,5 +98,6 @@ def atender(pedido: Pedido, authorization: str | None) -> dict:
     except anthropic.APIConnectionError:
         raise HTTPException(503, "Sem conexão com o serviço de IA.")
     except anthropic.APIStatusError as e:
-        raise HTTPException(502, f"Erro no serviço de IA ({e.status_code}).")
+        print("ERRO ANTHROPIC:", e.status_code, e.body)  # aparece no log do servidor
+        raise HTTPException(502, f"Erro no serviço de IA ({e.status_code}): {e.message}")
     return {"resposta": r.texto, "fontes": r.fontes, "ids_invalidos": r.ids_invalidos}

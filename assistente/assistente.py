@@ -1,9 +1,9 @@
-"""Núcleo do assistente: monta o contexto, chama o Claude e confere as citações.
+"""Núcleo do assistente: monta o contexto, chama o Gemini e confere as citações.
 
 Fluxo (do dado de entrada até a resposta):
   1. dados do aluno (JSON do Firestore) -> perfil.montar_relatorio() -> trechos P*
   2. pergunta -> base_conhecimento.buscar_guias() (BM25) -> trechos MET-*/TRI-*
-  3. trechos + versão do prompt -> Claude
+  3. trechos + versão do prompt -> Gemini
   4. resposta -> verificar_citacoes(): separa fontes válidas e IDs inventados
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Resposta:
     fontes: list[dict] = field(default_factory=list)      # trechos citados que existem
     ids_invalidos: list[str] = field(default_factory=list)  # IDs citados que não existem
     contexto_ids: list[str] = field(default_factory=list)
-    versao: str = "v3"
+    versao: str = "v4"
     modelo: str = MODELO
     tokens_entrada: int = 0
     tokens_saida: int = 0
@@ -78,7 +78,7 @@ def verificar_citacoes(texto: str, contexto: list[Trecho]) -> tuple[list[dict], 
 
 
 def responder(pergunta: str, dados: dict, historico: list[dict] | None = None,
-              versao: str = "v3") -> Resposta:
+              versao: str = "v4") -> Resposta:
     contexto = montar_contexto(dados, pergunta)
     system = VERSOES[versao].format(contexto="\n\n".join(t.formatar() for t in contexto))
 
@@ -98,7 +98,7 @@ def responder(pergunta: str, dados: dict, historico: list[dict] | None = None,
     resp = cliente().models.generate_content(
         model=MODELO,
         contents=contents,
-        config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=1500),
+        config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=4000),
     )
     texto = (resp.text or "").strip()
     if not texto:

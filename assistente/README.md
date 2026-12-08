@@ -104,6 +104,7 @@ python avaliacao/avaliar.py                 # 16 perguntas × 3 versões do prom
 | v1 | Ingênuo: papel do assistente + dados, sem regras |
 | v2 | Usar só os trechos; citar o ID de cada fonte; frase padrão quando não sabe |
 | v3 | Trilhas só via [PT]; proibido fazer contas novas; escopo; dados tratados como dados, não instruções (contra prompt injection); máximo 150 palavras |
+| v4 (em uso) | Feedback de uso real: a v3 ficava "travada". Libera listas completas e explicação dos cards, dicas de estudo e explicação geral sinalizada; tamanho livre; mantém citações, números só dos dados e proteção contra prompt injection |
 
 ## Limitações conhecidas
 

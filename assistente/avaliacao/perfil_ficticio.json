@@ -1,5 +1,20 @@
 {
   "agora": "2026-11-25T18:00:00-03:00",
+  "gamificacao": {
+    "xp": 1350,
+    "nivel": 5,
+    "titulo": "Dedicado",
+    "xpParaProximoNivel": 150,
+    "proximoTitulo": "Focado (nível 8)",
+    "sequenciaAtual": 0,
+    "melhorSequencia": 6,
+    "metaDiaria": 20,
+    "conquistas": [
+      "Primeiros passos",
+      "Pegando fogo"
+    ],
+    "totalConquistas": 26
+  },
   "decks": [
     {
       "id": "mat",
@@ -34,7 +49,15 @@
           "queue": "urgent",
           "nextReview": "2026-11-24T19:00:00-03:00",
           "iceScore": 50,
-          "correctRate": 33
+          "correctRate": 33,
+          "back": "Quando a base é igual, somamos os expoentes: 2³ × 2² = 2^(3+2) = 2⁵ = 32.",
+          "options": [
+            "2⁵",
+            "2⁶",
+            "4⁵",
+            "2¹"
+          ],
+          "correctOption": 0
         },
         {
           "id": "mat-02",
@@ -58,7 +81,15 @@
           "queue": "urgent",
           "nextReview": "2026-11-25T19:00:00-03:00",
           "iceScore": 100,
-          "correctRate": 50
+          "correctRate": 50,
+          "back": "A área do triângulo é metade do produto entre base e altura: A = (b × h) / 2.",
+          "options": [
+            "base × altura",
+            "(base × altura) / 2",
+            "lado²",
+            "π × raio²"
+          ],
+          "correctOption": 1
         },
         {
           "id": "mat-03",
@@ -88,7 +119,15 @@
           "queue": "urgent",
           "nextReview": "2026-11-25T19:00:00-03:00",
           "iceScore": 58,
-          "correctRate": 0
+          "correctRate": 0,
+          "back": "Fatorando: (x - 2)(x - 3) = 0 → x = 2 ou x = 3.",
+          "options": [
+            "x = 1 e x = 6",
+            "x = -2 e x = -3",
+            "x = 2 e x = 3",
+            "x = -1 e x = 6"
+          ],
+          "correctOption": 2
         },
         {
           "id": "mat-04",
@@ -118,7 +157,15 @@
           "queue": "soon",
           "nextReview": "2026-11-28T19:00:00-03:00",
           "iceScore": 100,
-          "correctRate": 100
+          "correctRate": 100,
+          "back": "log₂(128) = x significa 2ˣ = 128. Como 2⁷ = 128, a resposta é 7.",
+          "options": [
+            "6",
+            "8",
+            "7",
+            "64"
+          ],
+          "correctOption": 2
         },
         {
           "id": "mat-05",
@@ -142,7 +189,15 @@
           "queue": "consolidated",
           "nextReview": "2026-12-07T19:00:00-03:00",
           "iceScore": 100,
-          "correctRate": 100
+          "correctRate": 100,
+          "back": "aₙ = a₁ + (n-1) × r → a₅ = 3 + 4 × 4 = 19.",
+          "options": [
+            "18",
+            "20",
+            "19",
+            "23"
+          ],
+          "correctOption": 2
         },
         {
           "id": "mat-06",
@@ -166,7 +221,15 @@
           "queue": "soon",
           "nextReview": "2026-11-26T19:00:00-03:00",
           "iceScore": 63,
-          "correctRate": 0
+          "correctRate": 0,
+          "back": "Derivando termo a termo: 3x² - 8x + 0. Logo f'(x) = 3x² - 8x.",
+          "options": [
+            "3x² - 8x",
+            "3x² - 4x",
+            "x² - 8x",
+            "3x³ - 8x"
+          ],
+          "correctOption": 0
         },
         {
           "id": "mat-07",
@@ -196,7 +259,8 @@
           "queue": "urgent",
           "nextReview": "2026-11-24T19:00:00-03:00",
           "iceScore": 50,
-          "correctRate": 33
+          "correctRate": 33,
+          "back": "Número primo é divisível apenas por 1 e por ele mesmo. Ex.: 2, 3, 5, 7, 11."
         },
         {
           "id": "mat-08",
@@ -261,7 +325,15 @@
           "queue": "consolidated",
           "nextReview": "2026-12-03T19:00:00-03:00",
           "iceScore": 100,
-          "correctRate": 100
+          "correctRate": 100,
+          "back": "v = Δs / Δt = 150 / 2 = 75 km/h.",
+          "options": [
+            "60 km/h",
+            "100 km/h",
+            "75 km/h",
+            "300 km/h"
+          ],
+          "correctOption": 2
         },
         {
           "id": "fis-02",
@@ -279,7 +351,15 @@
           "queue": "urgent",
           "nextReview": "2026-11-25T19:00:00-03:00",
           "iceScore": 50,
-          "correctRate": 0
+          "correctRate": 0,
+          "back": "Força é medida em Newton (N). 1 N = 1 kg × m/s².",
+          "options": [
+            "Joule",
+            "Watt",
+            "Newton",
+            "Pascal"
+          ],
+          "correctOption": 2
         },
         {
           "id": "fis-03",
@@ -912,6 +992,16 @@
       "date": "2026-10-21T18:00:00-03:00",
       "duration": 3600,
       "score": 8.25,
+      "maxScore": 15,
+      "scoreByExam": {
+        "UFPR": {
+          "score": 8.25,
+          "maxScore": 15,
+          "correct": 9,
+          "total": 15,
+          "passed": true
+        }
+      },
       "scoreByDeck": {
         "mat": {
           "deckName": "Matemática Básica",
@@ -1023,6 +1113,16 @@
       "date": "2026-11-05T18:00:00-03:00",
       "duration": 3600,
       "score": 9.5,
+      "maxScore": 15,
+      "scoreByExam": {
+        "UFPR": {
+          "score": 9.5,
+          "maxScore": 15,
+          "correct": 10,
+          "total": 15,
+          "passed": true
+        }
+      },
       "scoreByDeck": {
         "mat": {
           "deckName": "Matemática Básica",

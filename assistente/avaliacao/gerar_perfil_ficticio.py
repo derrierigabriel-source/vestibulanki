@@ -74,6 +74,29 @@ BARALHOS = [
     ]),
 ]
 
+# Conteúdo (verso e alternativas) de alguns cards, igual ao seed do app.
+CONTEUDO = {
+    "mat-01": ("Quando a base é igual, somamos os expoentes: 2³ × 2² = 2^(3+2) = 2⁵ = 32.",
+               ["2⁵", "2⁶", "4⁵", "2¹"], 0),
+    "mat-02": ("A área do triângulo é metade do produto entre base e altura: A = (b × h) / 2.",
+               ["base × altura", "(base × altura) / 2", "lado²", "π × raio²"], 1),
+    "mat-03": ("Fatorando: (x - 2)(x - 3) = 0 → x = 2 ou x = 3.",
+               ["x = 1 e x = 6", "x = -2 e x = -3", "x = 2 e x = 3", "x = -1 e x = 6"], 2),
+    "mat-04": ("log₂(128) = x significa 2ˣ = 128. Como 2⁷ = 128, a resposta é 7.", ["6", "8", "7", "64"], 2),
+    "mat-05": ("aₙ = a₁ + (n-1) × r → a₅ = 3 + 4 × 4 = 19.", ["18", "20", "19", "23"], 2),
+    "mat-06": ("Derivando termo a termo: 3x² - 8x + 0. Logo f'(x) = 3x² - 8x.",
+               ["3x² - 8x", "3x² - 4x", "x² - 8x", "3x³ - 8x"], 0),
+    "mat-07": ("Número primo é divisível apenas por 1 e por ele mesmo. Ex.: 2, 3, 5, 7, 11.", None, None),
+    "fis-01": ("v = Δs / Δt = 150 / 2 = 75 km/h.", ["60 km/h", "100 km/h", "75 km/h", "300 km/h"], 2),
+    "fis-02": ("Força é medida em Newton (N). 1 N = 1 kg × m/s².", ["Joule", "Watt", "Newton", "Pascal"], 2),
+}
+
+GAMIFICACAO = {  # no app, calculado por levels.js / streak.js a partir do XP e dos dias estudados
+    "xp": 1350, "nivel": 5, "titulo": "Dedicado", "xpParaProximoNivel": 150,
+    "proximoTitulo": "Focado (nível 8)", "sequenciaAtual": 0, "melhorSequencia": 6,
+    "metaDiaria": 20, "conquistas": ["Primeiros passos", "Pegando fogo"], "totalConquistas": 26,
+}
+
 # Simulados: (dias atrás, {baralho: [resultado por questão]}) — c=certa, w=errada, b=branco
 SIMULADOS = [
     (-35, {"mat": "cccwb", "fis": "ccwwb", "log": "ccccb"}),
@@ -115,8 +138,14 @@ def gerar() -> dict:
                          "correctRate": round(100 * acertos / len(hist))}
             else:
                 extra = {"queue": "soon", "nextReview": criacao.isoformat(), "iceScore": 50, "correctRate": 0}
-            lista.append({"id": card_id, "front": frente, "difficulty": dif, "type": tipo,
-                          "history": hist, **extra})
+            card = {"id": card_id, "front": frente, "difficulty": dif, "type": tipo,
+                    "history": hist, **extra}
+            if card_id in CONTEUDO:
+                verso, ops, certa = CONTEUDO[card_id]
+                card["back"] = verso
+                if ops:
+                    card["options"], card["correctOption"] = ops, certa
+            lista.append(card)
         decks.append({"id": deck_id, "name": nome, "category": cat, "cards": lista})
 
     lista_sessoes = []
@@ -133,21 +162,29 @@ def gerar() -> dict:
     nomes = {d["id"]: d["name"] for d in decks}
     lista_sims = []
     for dias, por_deck in SIMULADOS:
-        respostas, score_deck = [], {}
+        respostas, score_deck, acertos_sim = [], {}, 0
         for deck_id, seq in por_deck.items():
             nota = 0.0
             for j, r in enumerate(seq):
                 respostas.append({"cardId": f"{deck_id}-{j + 1:02d}", "chosen": None if r == "b" else 0,
                                   "correct": r == "c", "blank": r == "b"})
                 nota += 1 if r == "c" else -0.25 if r == "w" else 0
+                acertos_sim += r == "c"
             score_deck[deck_id] = {"deckName": nomes[deck_id], "score": max(0.0, nota)}
         lista_sims.append({
             "date": (AGORA + timedelta(days=dias)).isoformat(), "duration": 3600,
             "score": max(0.0, sum(v["score"] for v in score_deck.values())),
+            "maxScore": len(respostas),
+            "scoreByExam": {"UFPR": {
+                "score": max(0.0, sum(v["score"] for v in score_deck.values())),
+                "maxScore": len(respostas), "correct": acertos_sim, "total": len(respostas),
+                # corte de referência da UFPR no app: 52,5% da nota máxima
+                "passed": sum(v["score"] for v in score_deck.values()) >= 0.525 * len(respostas),
+            }},
             "scoreByDeck": score_deck, "answers": respostas,
         })
 
-    return {"agora": AGORA.isoformat(), "decks": decks, "sessions": lista_sessoes,
+    return {"agora": AGORA.isoformat(), "gamificacao": GAMIFICACAO, "decks": decks, "sessions": lista_sessoes,
             "simulations": lista_sims}
 
 

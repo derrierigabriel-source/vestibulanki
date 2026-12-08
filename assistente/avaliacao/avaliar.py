@@ -60,7 +60,7 @@ def julgar(q: dict, texto: str, fontes: list[dict], invalidos: list[str]) -> dic
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--versoes", nargs="+", default=["v1", "v2", "v3"])
+    ap.add_argument("--versoes", nargs="+", default=["v1", "v2", "v3", "v4"])
     ap.add_argument("--perguntas", default=str(AQUI / "perguntas.json"))
     ap.add_argument("--perfil", default=str(AQUI / "perfil_ficticio.json"))
     args = ap.parse_args()

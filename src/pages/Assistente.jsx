@@ -20,6 +20,23 @@ const ORIGEM = {
 // Remove as marcações [ID] do texto — as fontes aparecem como chips abaixo da resposta.
 const limparCitacoes = (t) => t.replace(/\s*\[[A-Z]{2,3}(?:-\d+)?(?:\s*[,;]\s*[A-Z]{2,3}(?:-\d+)?)*\]/g, '')
 
+// Markdown simples das respostas: **negrito** e marcadores "* " / "- " viram "• ".
+function TextoFormatado({ texto }) {
+  const linhas = limparCitacoes(texto).replace(/^#{1,6}\s*/gm, '').split('\n')
+  return linhas.map((linha, i) => {
+    const l = linha.replace(/^(\s*)[*-]\s+/, '$1• ')
+    const partes = l.split(/(\*\*[^*]+\*\*)/g)
+    return (
+      <span key={i}>
+        {partes.map((p, j) => (p.startsWith('**') && p.endsWith('**') && p.length > 4
+          ? <strong key={j}>{p.slice(2, -2)}</strong>
+          : p))}
+        {i < linhas.length - 1 && '\n'}
+      </span>
+    )
+  })
+}
+
 function Fontes({ fontes }) {
   if (!fontes?.length) return null
   return (
@@ -58,7 +75,7 @@ function Balao({ msg }) {
             : 'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-200 rounded-tl-sm'
         }`}
       >
-        {doAluno ? msg.content : limparCitacoes(msg.content)}
+        {doAluno ? msg.content : <TextoFormatado texto={msg.content} />}
         {!doAluno && <Fontes fontes={msg.fontes} />}
       </div>
     </div>

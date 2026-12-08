@@ -40,7 +40,7 @@ _uso: dict[str, deque] = defaultdict(deque)
 
 class Mensagem(BaseModel):
     role: str
-    content: str = Field(max_length=4000)
+    content: str = Field(max_length=20000)  # respostas com listas longas voltam no histórico
 
 
 class Pedido(BaseModel):
@@ -90,7 +90,7 @@ def atender(pedido: Pedido, authorization: str | None) -> dict:
     _checar_limite(uid)
     try:
         r = responder(pedido.pergunta, pedido.dados,
-                      [m.model_dump() for m in pedido.historico], versao="v3")
+                      [m.model_dump() for m in pedido.historico], versao="v4")
     except errors.APIError as e:
         print("ERRO GEMINI:", e.code, e.message)
         if e.code == 429:

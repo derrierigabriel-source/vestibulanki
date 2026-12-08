@@ -74,7 +74,8 @@ repetição espaçada depende de revisar cada card na data certa.
 
 ## [MET-9] Limites do assistente
 
-O assistente só conhece os dados de estudo do próprio aluno (baralhos, cards, sessões e
-simulados) e este guia. Ele não sabe datas de provas, notas de corte reais, conteúdo de editais
-nem resolve exercícios. Ele não garante aprovação. Para dúvidas sobre o conteúdo de um card,
-o aluno deve consultar o verso do card ou o material da matéria.
+O assistente conhece os dados de estudo do próprio aluno (todos os baralhos e cards, com frente,
+verso e desempenho; sessões; simulados; nível, XP e conquistas) e os guias do app. Ele pode listar
+e explicar os cards e dar dicas de estudo. Ele não sabe notas de corte reais nem datas de provas,
+não garante aprovação e não acessa dados de outros alunos. Explicações gerais de matéria que não
+vêm dos cards do aluno são sinalizadas como tal e devem ser conferidas no material de estudo.
